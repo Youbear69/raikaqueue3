@@ -1,16 +1,19 @@
 import { Injectable, computed, signal } from '@angular/core';
 import { getApps, initializeApp } from 'firebase/app';
-import { get, getDatabase, onValue, push, ref, remove, set, update } from 'firebase/database';
+import { get, getDatabase, onValue, push, ref, remove, runTransaction, set, update } from 'firebase/database';
 import {
   EmailAuthProvider,
   GoogleAuthProvider,
   User,
+  UserCredential,
   createUserWithEmailAndPassword,
   getAuth,
   linkWithCredential,
+  linkWithPopup,
   onAuthStateChanged,
   sendPasswordResetEmail,
   signInAnonymously,
+  signInWithCredential,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
@@ -278,7 +281,19 @@ export class QueueService {
   // The full adminEmails list is only readable by admins (rules), so subscribe
   // just while the current user is one
   private adminListUnsub: (() => void) | null = null;
+  private handoffUnsub: (() => void) | null = null;
   private syncAdminList(isAdmin: boolean): void {
+    if (isAdmin && !this.handoffUnsub) {
+      this.handoffUnsub = onValue(ref(this.db, 'handoff'), (snap) => {
+        snap.forEach((c) => {
+          const v = c.val();
+          if (v?.done && v.to?.uid) void this.mergeHandoff(c.key!, v.to.uid);
+        });
+      });
+    } else if (!isAdmin && this.handoffUnsub) {
+      this.handoffUnsub();
+      this.handoffUnsub = null;
+    }
     if (isAdmin && !this.adminListUnsub) {
       this.adminListUnsub = onValue(ref(this.db, 'adminEmails'), (snap) => {
         const list: string[] = [];
@@ -292,6 +307,68 @@ export class QueueService {
       this.adminListUnsub = null;
       this.adminEmails.set([]);
     }
+  }
+
+  // Admin only (userStats is admin-write): move stats recorded under an
+  // anonymous uid onto the account that uid handed off to, then drop the handoff.
+  private async mergeHandoff(fromUid: string, toUid: string): Promise<void> {
+    // claim first so two open admin tabs can't both add the same stats
+    const claim = await runTransaction(ref(this.db, `handoff/${fromUid}/done`), (v) =>
+      v === true ? 'merging' : undefined,
+    );
+    if (!claim.committed) return;
+    const [fromSnap, toSnap] = await Promise.all([
+      get(ref(this.db, `userStats/${fromUid}`)),
+      get(ref(this.db, `userStats/${toUid}`)),
+    ]);
+    const from: UserStats = fromSnap.val() ?? {};
+    const to: UserStats = toSnap.val() ?? {};
+    const updates: Record<string, unknown> = {
+      [`handoff/${fromUid}`]: null,
+      [`userStats/${fromUid}`]: null,
+    };
+    for (const [g, wl] of Object.entries(from.games ?? {})) {
+      updates[`userStats/${toUid}/games/${g}/win`] = (to.games?.[g]?.win ?? 0) + (wl.win ?? 0);
+      updates[`userStats/${toUid}/games/${g}/lose`] = (to.games?.[g]?.lose ?? 0) + (wl.lose ?? 0);
+    }
+    if (from.name && !to.name) updates[`userStats/${toUid}/name`] = from.name;
+    await update(ref(this.db), updates);
+  }
+
+  // Signing in to an EXISTING account replaces the anonymous session (new uid),
+  // which would orphan queue items / stats made before logging in. Handoff:
+  // the anonymous uid stores a secret (unreadable to anyone), the new account
+  // proves it by echoing it, then may re-own those items (rules); an admin
+  // client merges the stats later (mergeHandoff).
+  private async signInKeepingAnon(signIn: () => Promise<UserCredential>): Promise<UserCredential> {
+    const anon = this.auth.currentUser;
+    const anonUid = anon?.isAnonymous ? anon.uid : null;
+    const hasData =
+      !!anonUid && (this.queue().some((i) => i.uid === anonUid) || !!this.userStats()[anonUid]);
+    if (!anonUid || !hasData) return signIn();
+    const secret = crypto.randomUUID();
+    try {
+      await set(ref(this.db, `handoff/${anonUid}`), { secret });
+    } catch {
+      return signIn(); // handoff unavailable (e.g. rules not deployed): plain login
+    }
+    const cred = await signIn();
+    const newUid = cred.user.uid;
+    if (newUid === anonUid) return cred;
+    try {
+      await set(ref(this.db, `handoff/${anonUid}/to`), { uid: newUid, secret });
+      // one write per item: each item is checked by its own $id rule
+      await Promise.all(
+        this.queue()
+          .filter((q) => q.uid === anonUid)
+          .map((i) => update(ref(this.db, `queue/${i.id}`), { uid: newUid, hasAccount: true })),
+      );
+      await set(ref(this.db, `handoff/${anonUid}/done`), true);
+    } catch (e) {
+      // login itself succeeded; a failed handoff only loses the old items' link
+      console.warn('handoff failed', e);
+    }
+    return cred;
   }
 
   async ensureAnonymousAuth(): Promise<void> {
@@ -377,7 +454,10 @@ export class QueueService {
     const updates: Record<string, unknown> = {
       [`winrate/${key}/${raikaField}`]: (cur[raikaField] ?? 0) + 1,
     };
-    if (item.hasAccount) {
+    // Per-uid stats for everyone (not only hasAccount): someone who queued
+    // anonymously and then logged in keeps the same uid via link, so their
+    // record must exist from the first result.
+    if (item.uid) {
       const uCur = this.userStats()[item.uid]?.games?.[key]?.[result] ?? 0;
       updates[`userStats/${item.uid}/games/${key}/${result}`] = uCur + 1;
       updates[`userStats/${item.uid}/name`] = item.name;
@@ -657,7 +737,30 @@ export class QueueService {
   }
 
   async loginGoogle(): Promise<void> {
-    const cred = await signInWithPopup(this.auth, new GoogleAuthProvider());
+    const provider = new GoogleAuthProvider();
+    const cur = this.auth.currentUser;
+    let cred;
+    if (cur?.isAnonymous) {
+      // Link instead of sign-in so the uid (and the queue items registered
+      // before logging in) stays the same; a Google account that already
+      // exists can't be linked, so that one falls back to a normal sign-in.
+      try {
+        cred = await linkWithPopup(cur, provider);
+        // linking mutates the user in place — re-emit so signals see the email
+        await this.auth.updateCurrentUser(this.auth.currentUser);
+      } catch (e) {
+        const code = (e as { code?: string }).code;
+        if (code !== 'auth/credential-already-in-use' && code !== 'auth/email-already-in-use') throw e;
+        const existing = GoogleAuthProvider.credentialFromError(e as never);
+        cred = await this.signInKeepingAnon(() =>
+          existing
+            ? signInWithCredential(this.auth, existing)
+            : signInWithPopup(this.auth, provider),
+        );
+      }
+    } else {
+      cred = await signInWithPopup(this.auth, provider);
+    }
     // Bootstrap: first Google login ever claims admin (rules only allow this
     // write while adminEmails is still empty; a denied read means admins
     // already exist, so there is nothing to bootstrap)
@@ -672,7 +775,9 @@ export class QueueService {
   // Returns an error message, or null on success
   async loginEmail(email: string, password: string): Promise<string | null> {
     try {
-      await signInWithEmailAndPassword(this.auth, email.trim(), password);
+      await this.signInKeepingAnon(() =>
+        signInWithEmailAndPassword(this.auth, email.trim(), password),
+      );
       return null;
     } catch (e) {
       return authErrorMsg(e);
