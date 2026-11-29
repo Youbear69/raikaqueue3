@@ -1,0 +1,57 @@
+{
+  "rules": {
+    "queue": {
+      ".read": true,
+      ".write": "auth != null && auth.token.email != null && root.child('adminEmails').child(auth.token.email.toLowerCase().replace('.', ',')).exists()",
+      "$id": {
+        ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && !newData.exists() && data.child('uid').val() === auth.uid) || (data.exists() && newData.exists() && root.child('handoff').child(data.child('uid').val()).child('to').child('uid').val() === auth.uid && newData.child('uid').val() === auth.uid && newData.child('name').val() === data.child('name').val() && newData.child('time').val() === data.child('time').val() && newData.child('status').val() === data.child('status').val() && newData.child('photo').val() === data.child('photo').val()))",
+        ".validate": "newData.hasChildren(['name', 'time', 'uid', 'status']) && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 25 && (newData.child('status').val() === 'waiting' || newData.child('status').val() === data.child('status').val() || (auth.token.email != null && root.child('adminEmails').child(auth.token.email.toLowerCase().replace('.', ',')).exists()))"
+      }
+    },
+
+    "settings": {
+      ".read": true,
+      ".write": "auth != null && auth.token.email != null && root.child('adminEmails').child(auth.token.email.toLowerCase().replace('.', ',')).exists()"
+    },
+    "games": {
+      ".read": true,
+      ".write": "auth != null && auth.token.email != null && root.child('adminEmails').child(auth.token.email.toLowerCase().replace('.', ',')).exists()"
+    },
+    "history": {
+      ".read": true,
+      ".write": "auth != null && auth.token.email != null && root.child('adminEmails').child(auth.token.email.toLowerCase().replace('.', ',')).exists()"
+    },
+    "terms": {
+      ".read": true,
+      ".write": "auth != null && auth.token.email != null && root.child('adminEmails').child(auth.token.email.toLowerCase().replace('.', ',')).exists()"
+    },
+    "winrate": {
+      ".read": true,
+      ".write": "auth != null && auth.token.email != null && root.child('adminEmails').child(auth.token.email.toLowerCase().replace('.', ',')).exists()"
+    },
+    "userStats": {
+      ".read": true,
+      ".write": "auth != null && auth.token.email != null && root.child('adminEmails').child(auth.token.email.toLowerCase().replace('.', ',')).exists()"
+    },
+    "handoff": {
+      ".read": "auth != null && auth.token.email != null && root.child('adminEmails').child(auth.token.email.toLowerCase().replace('.', ',')).exists()",
+      ".write": "auth != null && auth.token.email != null && root.child('adminEmails').child(auth.token.email.toLowerCase().replace('.', ',')).exists()",
+      "$anon": {
+        ".write": "auth != null && $anon === auth.uid && !newData.child('to').exists() && !newData.child('done').exists()",
+        "to": {
+          ".write": "auth != null && !data.exists() && newData.child('uid').val() === auth.uid && newData.child('secret').isString() && newData.child('secret').val() === root.child('handoff').child($anon).child('secret').val()"
+        },
+        "done": {
+          ".write": "auth != null && newData.val() === true && root.child('handoff').child($anon).child('to').child('uid').val() === auth.uid"
+        }
+      }
+    },
+    "adminEmails": {
+      ".read": "!data.exists() || (auth != null && auth.token.email != null && root.child('adminEmails').child(auth.token.email.toLowerCase().replace('.', ',')).exists())",
+      ".write": "auth != null && auth.token.email != null && (root.child('adminEmails').child(auth.token.email.toLowerCase().replace('.', ',')).exists() || !root.child('adminEmails').exists())",
+      "$email": {
+        ".read": true
+      }
+    }
+  }
+}
