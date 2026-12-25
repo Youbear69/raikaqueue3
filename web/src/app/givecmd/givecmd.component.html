@@ -34,7 +34,11 @@
         แสดงไอเท็มปิดใช้งาน (Disabled)
       </button>
       <span class="item-count" data-testid="item-count">{{ store.liveCount() }} ITEMS</span>
-      <button type="button" class="ghost-btn fb-open" data-testid="feedback-open" (click)="store.feedback.set(null)">
+      <button type="button" class="ghost-btn fb-open" data-testid="help-open" (click)="store.helpOpen.set(true)">
+        <gc-icon name="help" />
+        วิธีใช้
+      </button>
+      <button type="button" class="ghost-btn" data-testid="feedback-open" (click)="store.feedback.set(null)">
         <gc-icon name="message" />
         แสดงความคิดเห็น
       </button>
@@ -106,6 +110,9 @@
     </div>
   }
 
+  @if (store.helpOpen()) {
+    <gc-help-guide />
+  }
   @if (store.feedback() !== undefined) {
     <gc-feedback-form />
   }

@@ -84,6 +84,7 @@ export class GivecmdStore {
   readonly cfgExtras = signal<string[]>(loadCfgExtras());
   readonly cfgAliases = signal<SavedAlias[]>(loadCfgAliases());
   readonly importBanner = signal('');
+  readonly helpOpen = signal(false);
   // undefined = feedback form closed
   readonly feedback = signal<FeedbackTarget | null | undefined>(undefined);
 

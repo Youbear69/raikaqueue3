@@ -3,6 +3,7 @@ import { SiteBgComponent } from '../shared/site-bg/site-bg.component';
 import { SiteNavComponent } from '../shared/site-nav/site-nav.component';
 import { BindPanelComponent } from './components/bind-panel.component';
 import { FeedbackFormComponent } from './components/feedback-form.component';
+import { HelpGuideComponent } from './components/help-guide.component';
 import { IconComponent } from './components/icon.component';
 import { InspectPanelComponent } from './components/inspect-panel.component';
 import { ItemTileComponent } from './components/item-tile.component';
@@ -32,6 +33,7 @@ const TIER_COSTS: Record<number, string> = { 1: '$800', 2: '$1600', 3: '$3200', 
     SiteNavComponent,
     BindPanelComponent,
     FeedbackFormComponent,
+    HelpGuideComponent,
     IconComponent,
     InspectPanelComponent,
     ItemTileComponent,

@@ -90,6 +90,21 @@
   .fb-target { padding-left: 12px; }
   .fb-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .fb-error { color: var(--danger-red); font-size: 13px; }
+
+  /* usage guide */
+  .help-card { width: min(100%, 560px); max-height: calc(100vh - 24px); overflow-y: auto; }
+  .help-head { margin: 6px 0 0; font-size: 15px; color: var(--accent); }
+  .help-list { margin: 0; padding-left: 22px; display: grid; gap: 4px; font-size: 14px; }
+  .help-key, .help-cmd {
+    padding: 1px 8px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--bg-panel);
+    color: var(--text);
+    font-size: 13px;
+  }
+  .help-cmd { cursor: pointer; margin-left: 4px; }
+  .help-cmd:hover { border-color: var(--accent); }
 }
 
 /* cheat / doc badge colours were picked for a dark page */
