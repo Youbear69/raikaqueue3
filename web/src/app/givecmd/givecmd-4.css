@@ -95,6 +95,7 @@
   .help-card { width: min(100%, 560px); max-height: calc(100vh - 24px); overflow-y: auto; }
   .help-head { margin: 6px 0 0; font-size: 15px; color: var(--accent); }
   .help-list { margin: 0; padding-left: 22px; display: grid; gap: 4px; font-size: 14px; }
+  .help-sub { color: var(--muted); font-size: 12px; list-style: disc; }
   .help-key, .help-cmd {
     padding: 1px 8px;
     border: 1px solid var(--line);

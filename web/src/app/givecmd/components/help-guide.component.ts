@@ -17,10 +17,14 @@ import { GivecmdStore } from '../givecmd.store';
           <li>เปิดตัวเลือกคอนโซล (Dev command console)</li>
           <li>กด <kbd class="help-key">F7</kbd> เพื่อเปิดหรือปิดคอนโซล</li>
         </ol>
-        <p class="hint m-0">
-          ถ้ากด F7 แล้วไม่ขึ้น: ใน Steam คลิกขวาที่ Deadlock เลือก Properties แล้วพิมพ์
-          <span class="mono">-console</span> ในช่อง Launch Options
-        </p>
+        <p class="hint m-0">ถ้ากด F7 แล้วไม่ขึ้น ลองตามนี้</p>
+        <ul class="help-list help-sub" data-testid="help-console-fix">
+          <li>
+            ใน Steam คลิกขวาที่ Deadlock เลือก Properties พิมพ์ <span class="mono">-console</span> ในช่อง Launch Options
+            แล้วเปิดเกมใหม่
+          </li>
+          <li>บางเครื่องเกมไม่รับปุ่ม F7 ให้เปลี่ยนปุ่มเปิดคอนโซลในหน้าตั้งค่าปุ่มของเกมเป็นปุ่มอื่น เช่น F9</li>
+        </ul>
 
         <h3 class="help-head">2. เปิดโหมดที่ใช้คำสั่งได้</h3>
         <ol class="help-list">
