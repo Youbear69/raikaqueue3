@@ -1,0 +1,254 @@
+@let item = store.selected();
+@let dropping = store.dropActive() || !!store.draggingId();
+<div
+  data-testid="inspect-panel"
+  class="inspect-shell"
+  [class.is-drop-target]="dropping"
+  (dragover)="store.panelDragOver($event)"
+  (drop)="onDrop($event)"
+>
+  <div class="list-header">
+    <h2 class="basket-title m-0 text-base">
+      <span class="basket-icon" [class]="store.nodTick() > 0 ? store.nodClass() : ''" data-testid="basket-icon">
+        <gc-icon name="basket" [size]="18" />
+      </span>
+      รายการที่เลือก
+      <span class="badge" data-testid="queue-count">{{ store.queueCount() }} ชิ้น</span>
+    </h2>
+    <button type="button" class="ghost-btn" data-testid="clear-builder" (click)="store.clearEntries()">
+      ล้างทั้งหมด
+    </button>
+  </div>
+
+  <div class="mode-toggle" data-testid="mode-toggle" role="group" aria-label="โหมดการกดไทล์">
+    <button type="button" [attr.aria-pressed]="store.mode() === 'multi'" data-testid="mode-multi" (click)="store.mode.set('multi')">
+      เพิ่มลงรายการ
+    </button>
+    <button type="button" [attr.aria-pressed]="store.mode() === 'instant'" data-testid="mode-instant" (click)="store.mode.set('instant')">
+      คัดลอกทันที
+    </button>
+  </div>
+
+  <div class="list-scroll">
+    <div class="command-builder basket-zone" [class.is-drop-target]="dropping" data-testid="command-builder">
+      @if (dropping) {
+        <p class="drop-hint" data-testid="drop-hint">ปล่อยเพื่อเพิ่มลงรายการ</p>
+      }
+      @if (store.entries().length === 0) {
+        <p class="hint empty-list">กดไทล์ คำสั่ง หรือลากมาวางเพื่อเพิ่มลงรายการ แล้วคัดลอกทั้งหมด</p>
+      } @else {
+        <ul class="queue-list">
+          @for (entry of store.entries(); track entry.id) {
+            @let it = itemOf(entry);
+            <li class="queue-row" [attr.data-testid]="'builder-row-' + entry.id">
+              <div class="queue-thumb" [class]="store.nodItemId() === entry.id ? store.nodClass() : ''">
+                @if (entry.command) {
+                  <div class="tile-fallback"><gc-icon name="terminal" [size]="16" /></div>
+                } @else if (it?.imageUrl) {
+                  <img [src]="it!.imageUrl" [alt]="it!.name" referrerpolicy="no-referrer" />
+                } @else {
+                  <div class="tile-fallback">{{ mono(it?.name ?? entry.id) }}</div>
+                }
+              </div>
+              <div class="queue-meta">
+                <div class="flex items-center justify-between gap-2">
+                  <p class="m-0 truncate text-sm" [class.mono]="!!entry.command">
+                    {{ entry.command ?? it?.name ?? entry.id }}
+                  </p>
+                  @if (!entry.command) {
+                    @let fav = store.favoriteSet().has(entry.id);
+                    <button
+                      type="button"
+                      class="icon-btn"
+                      [attr.aria-pressed]="fav"
+                      [attr.aria-label]="fav ? 'เอาออกจากรายการโปรด' : 'เพิ่มในรายการโปรด'"
+                      [attr.data-testid]="'favorite-' + entry.id"
+                      (click)="store.toggleFavorite(entry.id)"
+                    >
+                      <gc-icon name="star" [filled]="fav" />
+                    </button>
+                  }
+                </div>
+                @if (it && isImbue(it)) {
+                  <div class="slot-row">
+                    <button type="button" class="slot-btn" [attr.aria-pressed]="entry.slot === null" (click)="store.changeSlot(entry.id, null)">
+                      ไม่ระบุ
+                    </button>
+                    @for (slot of slotChoices; track slot) {
+                      <button
+                        type="button"
+                        class="slot-btn"
+                        [attr.aria-pressed]="entry.slot === slot"
+                        [attr.data-testid]="'slot-' + entry.id + '-' + slot"
+                        (click)="store.changeSlot(entry.id, slot)"
+                      >
+                        {{ slot }}
+                      </button>
+                    }
+                  </div>
+                }
+                <button type="button" class="fb-link" [attr.data-testid]="'report-' + entry.id" (click)="report(entry)">
+                  แจ้งปัญหา
+                </button>
+              </div>
+              <div class="queue-controls">
+                <button type="button" class="icon-btn" aria-label="ลดจำนวน" [attr.data-testid]="'dec-' + entry.id" (click)="store.changeQty(entry.id, entry.qty - 1)">
+                  <gc-icon name="minus" />
+                </button>
+                <span class="mono w-5 text-center" [attr.data-testid]="'qty-' + entry.id">{{ entry.qty }}</span>
+                <button type="button" class="icon-btn" aria-label="เพิ่มจำนวน" [attr.data-testid]="'inc-' + entry.id" (click)="store.changeQty(entry.id, entry.qty + 1)">
+                  <gc-icon name="plus" />
+                </button>
+                <button type="button" class="icon-btn" aria-label="ลบรายการ" [attr.data-testid]="'remove-' + entry.id" (click)="store.removeEntry(entry.id)">
+                  <gc-icon name="x" />
+                </button>
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  </div>
+
+  @if (store.mode() === 'instant' && item) {
+    @let fav = store.favoriteSet().has(item.id);
+    @let copied = store.copiedItemId() === item.id;
+    <div class="selected-card compact-selected">
+      <div class="selected-head">
+        <div class="selected-thumb">
+          @if (item.imageUrl && failedId() !== item.id) {
+            <img [src]="item.imageUrl" [alt]="item.name" referrerpolicy="no-referrer" (error)="failedId.set(item.id)" />
+          } @else {
+            <div class="tile-fallback">{{ mono(item.name) }}</div>
+          }
+        </div>
+        <div class="selected-copy">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <p class="m-0 text-sm">{{ item.name }}</p>
+              <p class="mono m-0 text-xs text-muted">{{ item.id }}</p>
+            </div>
+            <button
+              type="button"
+              class="icon-btn"
+              [attr.aria-pressed]="fav"
+              [attr.aria-label]="fav ? 'เอาออกจากรายการโปรด' : 'เพิ่มในรายการโปรด'"
+              data-testid="favorite-selected"
+              (click)="store.toggleFavorite(item.id)"
+            >
+              <gc-icon name="star" [size]="16" [filled]="fav" />
+            </button>
+          </div>
+          @if (isImbue(item)) {
+            <div class="slot-row">
+              <button type="button" class="slot-btn" [attr.aria-pressed]="store.selectedSlot() === null" data-testid="selected-slot-none" (click)="store.changeSlot(item.id, null)">
+                ไม่ระบุ
+              </button>
+              @for (slot of slotChoices; track slot) {
+                <button
+                  type="button"
+                  class="slot-btn"
+                  [attr.aria-pressed]="store.selectedSlot() === slot"
+                  [attr.data-testid]="'selected-slot-' + slot"
+                  (click)="store.changeSlot(item.id, slot)"
+                >
+                  {{ slot }}
+                </button>
+              }
+            </div>
+          }
+        </div>
+      </div>
+      <div class="command-box mono text-xs" data-testid="selected-command">{{ preview(store.selectedCommand()) }}</div>
+      <button type="button" class="ghost-btn w-full justify-center" data-testid="copy-selected" (click)="store.copyCommand(store.selectedCommand(), item.id)">
+        <gc-icon [name]="copied ? 'check' : 'copy'" />
+        {{ copied ? 'คัดลอกแล้ว' : 'คัดลอก' }}
+      </button>
+      <button type="button" class="fb-link" data-testid="report-selected" (click)="store.reportItem(item.id)">
+        แจ้งว่าไอเท็มนี้ใช้คำสั่งไม่ได้
+      </button>
+    </div>
+  }
+
+  <div class="list-footer">
+    <pre class="command-box mono m-0 pre-wrap text-xs" data-testid="builder-preview">{{
+      store.commandLine() ? preview(store.commandLine()) : 'ยังไม่มีคำสั่งให้คัดลอก'
+    }}</pre>
+    <button type="button" class="primary-btn copy-all-btn" data-testid="copy-all" [disabled]="store.entries().length === 0" (click)="store.copyAll()">
+      <gc-icon [name]="store.copiedAll() ? 'check' : 'copy'" />
+      {{ store.copiedAll() ? 'คัดลอกแล้ว' : 'คัดลอกทั้งหมด' }}
+    </button>
+  </div>
+
+  <details class="prefix-panel" [open]="store.bindOpen()" (toggle)="onBindToggle($event)">
+    <summary data-testid="bind-builder-toggle">ผูกปุ่มลัด (bind)</summary>
+    <gc-bind-builder
+      [compact]="true"
+      [draft]="store.bindDraft()"
+      [fallbackCommands]="bindFallback()"
+      [placeholder]="bindPlaceholder()"
+      [copied]="store.copiedBind()"
+      (draftChange)="store.bindDraft.set($event)"
+      (copy)="store.copyBind($event)"
+      (save)="store.saveCurrentBind(false)"
+    />
+  </details>
+
+  <details class="prefix-panel">
+    <summary>คำนำหน้าคำสั่ง</summary>
+    <div class="switch-list">
+      @for (prefix of prefixCommands; track prefix.key) {
+        <label>
+          <input
+            type="checkbox"
+            [checked]="store.prefixes()[prefix.key]"
+            [attr.data-testid]="'prefix-' + prefix.key"
+            (change)="store.togglePrefix(prefix.key)"
+          />
+          <span>
+            <span class="block">{{ prefix.label }}</span>
+            <span class="mono text-xs text-muted">{{ prefix.command }}</span>
+          </span>
+        </label>
+      }
+    </div>
+    <button type="button" class="ghost-btn w-full justify-center" data-testid="copy-setup" (click)="store.copySetup()">
+      คัดลอกคำสั่งเปิดโหมดทดสอบ
+    </button>
+  </details>
+
+  <details class="prefix-panel">
+    <summary>บันทึกชุดคำสั่ง</summary>
+    <div class="mt-2 flex gap-2">
+      <input
+        class="search-input fb-target"
+        [value]="presetName()"
+        placeholder="ตั้งชื่อชุดคำสั่ง"
+        data-testid="preset-name"
+        (input)="presetName.set($any($event.target).value)"
+      />
+      <button type="button" class="ghost-btn" data-testid="save-preset" (click)="savePreset()">
+        <gc-icon name="save" />
+        บันทึก
+      </button>
+    </div>
+    <div class="mt-2 grid gap-2">
+      @for (preset of store.presets(); track preset.id) {
+        <div class="preset-row flex items-center justify-between gap-2">
+          <span class="text-sm">{{ preset.name }}</span>
+          <div class="flex gap-1">
+            <button type="button" class="ghost-btn" [attr.data-testid]="'load-preset-' + preset.id" (click)="store.loadPreset(preset.id)">
+              <gc-icon name="folder" />
+              โหลด
+            </button>
+            <button type="button" class="icon-btn" [attr.aria-label]="'ลบชุด ' + preset.name" (click)="store.deletePreset(preset.id)">
+              <gc-icon name="trash" />
+            </button>
+          </div>
+        </div>
+      } @empty {
+        <p class="hint m-0">ยังไม่มีชุดที่บันทึกไว้</p>
+      }
+    </div>
+  </details>
+</div>

@@ -127,6 +127,18 @@
   padding-top: 12px;
 }
 
+.sb-count {
+  margin-left: auto;
+  min-width: 22px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-align: center;
+}
+
 .sb-user {
   color: var(--text-gray);
   font-size: 0.85rem;

@@ -14,4 +14,5 @@ export const ADMIN_MENU: AdminMenuItem[] = [
   { label: 'ตั้งค่าหน้ารูปแจก', path: '/gallery-settings' },
   { label: 'จัดการรูป', path: '/images' },
   { label: 'จัดการผู้ใช้', path: '/users' },
+  { label: 'ความคิดเห็น GIVECMD', path: '/feedback' },
 ];

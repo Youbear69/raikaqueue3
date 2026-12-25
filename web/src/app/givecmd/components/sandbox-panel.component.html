@@ -1,0 +1,175 @@
+<ng-template #row let-entry>
+  @let qty = queued(entry);
+  @let copied = store.copiedCommand() === entry.copyText;
+  <article
+    class="console-row"
+    [class.is-queued]="qty > 0"
+    [attr.data-testid]="'sandbox-row-' + entry.name"
+    [title]="entry.description || entry.name"
+  >
+    <button type="button" class="console-row-main" (click)="store.handleConsoleCommand(entry)">
+      <div class="console-row-top">
+        <span class="mono console-name">{{ entry.name }}</span>
+        <span class="console-badges">
+          <span class="console-badge">{{ entry.kind === 'convar' ? 'CVAR' : 'CMD' }}</span>
+          @if (entry.isCheat) {
+            <span class="console-badge is-cheat">CHEAT</span>
+          }
+          @if (!entry.inBinaryDump) {
+            <span class="console-badge is-doc">DOC</span>
+          }
+          @if (qty > 0) {
+            <span class="console-badge is-queued">{{ qty === 1 ? 'ในรายการ' : '×' + qty }}</span>
+          }
+        </span>
+      </div>
+      <p class="console-thai">{{ entry.thaiDescription }}</p>
+      @if (entry.description) {
+        <p class="console-en">{{ entry.description }}</p>
+      }
+      <p class="console-hint mono">
+        {{ entry.usageHint }}{{ entry.kind === 'convar' && entry.defaultValue ? ' · ค่าเริ่มต้น ' + entry.defaultValue : '' }}
+      </p>
+      @if (!entry.inBinaryDump) {
+        <p class="console-doc-note">คำสั่งนี้มาจากเอกสารชุมชน และไม่พบในดัมป์ของบิลด์นี้</p>
+      }
+    </button>
+    <div class="console-row-actions">
+      <button type="button" class="ghost-btn console-copy" [attr.data-testid]="'bind-sandbox-' + entry.name" (click)="store.sendCommandToBind(entry)">
+        <gc-icon name="keyboard" />
+        ผูกปุ่ม
+      </button>
+      <button type="button" class="ghost-btn console-copy" [attr.data-testid]="'copy-sandbox-' + entry.copyText" (click)="store.copyCommand(entry.copyText)">
+        <gc-icon [name]="copied ? 'check' : 'copy'" />
+        {{ copied ? 'คัดลอกแล้ว' : 'คัดลอก' }}
+      </button>
+      <button type="button" class="fb-link" [attr.data-testid]="'report-sandbox-' + entry.name" (click)="store.reportCommand(entry.copyText)">
+        แจ้งปัญหา
+      </button>
+    </div>
+  </article>
+</ng-template>
+
+<div class="sandbox-board">
+  <p class="mode-status" data-testid="mode-status">
+    {{ store.mode() === 'multi' ? 'โหมด: เพิ่มลงรายการ' : 'โหมด: คัดลอกทันที' }}
+  </p>
+  <section class="sandbox-group">
+    <h2 class="m-0 mb-2 text-lg">คำสั่งเสริม</h2>
+    <p class="hint mt-0 mb-3" data-testid="sandbox-source">
+      รวมคำสั่งผู้เล่น 1,250 รายการ จากบิลด์ 11368011 วันที่ 24 ธ.ค. 2026 คำที่มีป้าย DOC
+      มาจากเอกสารชุมชนและไม่พบในดัมป์ของบิลด์นี้
+    </p>
+    <label class="search-wrap sandbox-search">
+      <input
+        class="search-input fb-target"
+        [value]="query()"
+        placeholder="ค้นหาชื่อคำสั่ง หรือคำอธิบายไทย/อังกฤษ"
+        data-testid="sandbox-search"
+        (input)="setQuery($event)"
+      />
+    </label>
+    <div class="console-pills" data-testid="sandbox-categories">
+      @for (entry of categories; track entry.id) {
+        <button
+          type="button"
+          class="tab-btn"
+          [attr.aria-selected]="category() === entry.id"
+          [attr.data-testid]="'sandbox-cat-' + entry.id"
+          (click)="setCategory(entry.id)"
+        >
+          {{ entry.label }}
+        </button>
+      }
+    </div>
+    <div class="console-pills" data-testid="sandbox-filters">
+      @for (f of cheatFilters; track f.id) {
+        <button type="button" class="tool-btn" [attr.aria-pressed]="cheatFilter() === f.id" [attr.data-testid]="'sandbox-cheat-' + f.id" (click)="setCheat(f.id)">
+          {{ f.label }}
+        </button>
+      }
+      @for (f of kindFilters; track f.id) {
+        <button type="button" class="tool-btn" [attr.aria-pressed]="kindFilter() === f.id" [attr.data-testid]="'sandbox-kind-' + f.id" (click)="setKind(f.id)">
+          {{ f.label }}
+        </button>
+      }
+      <span class="item-count" data-testid="sandbox-count">{{ countLabel() }}</span>
+    </div>
+  </section>
+
+  <section class="sandbox-group">
+    <h2 class="m-0 mb-3 text-lg">ไอเท็มอีเวนต์</h2>
+    <p class="hint mt-0 mb-3">
+      ไทล์ Snowball ใช้รหัส cosmetic_ability_snowball ส่วนคำสั่ง Cosmetic ด้านล่างใช้ cosmetic_item_snowball
+    </p>
+    <div class="tile-grid">
+      @for (item of eventItems; track item.id) {
+        <gc-item-tile [item]="item" />
+      }
+    </div>
+  </section>
+
+  @if (!showCatalog()) {
+    @for (group of curated; track group.id) {
+      <section class="sandbox-group">
+        <h2 class="m-0 mb-3 text-lg">{{ group.title }}</h2>
+        <div class="sandbox-grid">
+          @for (c of group.commands; track c.entry.command) {
+            @let copied = store.copiedCommand() === c.entry.command;
+            <article class="sandbox-card">
+              <p class="hint m-0 mb-2">{{ c.entry.hint }}</p>
+              <div class="command-box mono text-sm">{{ c.entry.command }}</div>
+              <div class="console-badges mb-2">
+                @if (c.catalog && !c.catalog.inBinaryDump) {
+                  <span class="console-badge is-doc">DOC</span>
+                }
+                @if (c.catalog?.isCheat) {
+                  <span class="console-badge is-cheat">CHEAT</span>
+                }
+              </div>
+              <div class="action-row">
+                <button type="button" class="primary-btn" [attr.data-testid]="'add-sandbox-' + c.entry.command" (click)="curatedSelect(c.entry, c.catalog)">
+                  {{ store.mode() === 'multi' ? 'เพิ่มลงรายการ' : 'คัดลอกทันที' }}
+                </button>
+                <button type="button" class="ghost-btn" [attr.data-testid]="'copy-sandbox-' + c.entry.command" (click)="store.copyCommand(c.entry.command)">
+                  <gc-icon [name]="copied ? 'check' : 'copy'" [size]="16" />
+                  {{ copied ? 'คัดลอกแล้ว' : 'คัดลอก' }}
+                </button>
+                <button type="button" class="ghost-btn" [attr.data-testid]="'bind-sandbox-' + c.entry.command" (click)="curatedBind(c.entry, c.catalog)">
+                  <gc-icon name="keyboard" [size]="16" />
+                  ผูกปุ่ม
+                </button>
+              </div>
+              <button type="button" class="fb-link" (click)="store.reportCommand(c.entry.command)">แจ้งปัญหา</button>
+            </article>
+          }
+        </div>
+      </section>
+    }
+
+    @for (group of highlights; track group.id) {
+      <section class="sandbox-group" [attr.data-testid]="'highlight-' + group.id">
+        <h2 class="m-0 mb-3 text-lg">{{ group.title }}</h2>
+        <div class="console-list">
+          @for (entry of group.commands; track entry.name) {
+            <ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{ $implicit: entry }" />
+          }
+        </div>
+      </section>
+    }
+  } @else {
+    <section class="sandbox-group">
+      <h2 class="m-0 mb-3 text-lg">รายการคำสั่ง</h2>
+      <div class="console-list" data-testid="sandbox-catalog">
+        @for (entry of visibleRows(); track entry.name) {
+          <ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{ $implicit: entry }" />
+        } @empty {
+          <p class="hint">ไม่พบคำสั่งที่ตรงกับตัวกรอง</p>
+        }
+      </div>
+      @if (visibleCount() < filtered().length) {
+        <button type="button" class="ghost-btn mt-3" data-testid="sandbox-more" (click)="more()">แสดงเพิ่ม</button>
+      }
+    </section>
+  }
+</div>

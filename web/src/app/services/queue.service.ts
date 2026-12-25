@@ -39,6 +39,20 @@ export interface UserStats {
   name?: string; // last name used in the queue
   games?: Record<string, WinLose>;
 }
+// Viewer report from /givecmd (item or command that does not work, or a general comment)
+export type FeedbackKind = 'broken' | 'wrong' | 'other';
+export interface Feedback {
+  id: string;
+  uid: string;
+  kind: FeedbackKind;
+  target?: string; // item id or console command; absent = general comment
+  targetName?: string;
+  text: string;
+  time: number;
+  status: 'open' | 'done';
+}
+export const FEEDBACK_TEXT_MAX = 500;
+
 export interface Game {
   id: string;
   name: string;
@@ -194,6 +208,8 @@ export class QueueService {
   readonly games = signal<Game[]>([]);
   readonly history = signal<HistoryItem[]>([]);
   readonly adminEmails = signal<string[]>([]);
+  // admin only (rules); empty for everyone else
+  readonly feedback = signal<Feedback[]>([]);
   readonly terms = signal<{ id: string; text: string }[]>([]);
   readonly user = signal<User | null>(null);
   readonly isAdmin = signal(false);
@@ -307,6 +323,44 @@ export class QueueService {
       this.adminListUnsub = null;
       this.adminEmails.set([]);
     }
+    if (isAdmin && !this.feedbackUnsub) {
+      this.feedbackUnsub = onValue(ref(this.db, 'feedback'), (snap) => {
+        const list: Feedback[] = [];
+        snap.forEach((c) => {
+          list.push({ ...c.val(), id: c.key! });
+        });
+        this.feedback.set(list.sort((x, y) => y.time - x.time));
+      });
+    } else if (!isAdmin && this.feedbackUnsub) {
+      this.feedbackUnsub();
+      this.feedbackUnsub = null;
+      this.feedback.set([]);
+    }
+  }
+  private feedbackUnsub: (() => void) | null = null;
+
+  // Anyone may send (anonymous session is enough); only admins can read the list.
+  // Rules cap the lengths; the caller throttles repeat sends.
+  async sendFeedback(kind: FeedbackKind, text: string, target = '', targetName = ''): Promise<void> {
+    await this.ensureAnonymousAuth();
+    const item: Omit<Feedback, 'id'> = {
+      uid: this.auth.currentUser!.uid,
+      kind,
+      text: text.trim().slice(0, FEEDBACK_TEXT_MAX),
+      time: Date.now(),
+      status: 'open',
+    };
+    if (target.trim()) item.target = target.trim().slice(0, 200);
+    if (targetName.trim()) item.targetName = targetName.trim().slice(0, 200);
+    await push(ref(this.db, 'feedback'), item);
+  }
+
+  setFeedbackStatus(id: string, status: Feedback['status']): void {
+    void update(ref(this.db, `feedback/${id}`), { status });
+  }
+
+  deleteFeedback(id: string): void {
+    void remove(ref(this.db, `feedback/${id}`));
   }
 
   // Admin only (userStats is admin-write): move stats recorded under an

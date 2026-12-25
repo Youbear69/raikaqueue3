@@ -27,6 +27,7 @@ export class SiteNavComponent {
       : [
           { th: this.ui.t().queueFeature, en: this.ui.t().queueFeature, url: '/register' },
           { th: 'รูปแจก', en: 'Free Images', url: '/gallery' },
+          { th: 'คำสั่ง Deadlock', en: 'Deadlock Commands', url: '/givecmd' },
         ];
   });
 

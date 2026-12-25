@@ -1,0 +1,100 @@
+.givecmd-app {
+  /* small layout helpers the markup relies on */
+  .m-0 { margin: 0; }
+  .mt-0 { margin-top: 0; }
+  .mt-2 { margin-top: 8px; }
+  .mb-3 { margin-bottom: 12px; }
+  .text-lg { font-size: 18px; }
+  .text-base { font-size: 16px; }
+  .text-sm { font-size: 14px; }
+  .text-xs { font-size: 12px; }
+  .text-center { text-align: center; }
+  .text-muted { color: var(--muted); }
+  .block { display: block; }
+  .flex { display: flex; }
+  .grid { display: grid; }
+  .items-start { align-items: flex-start; }
+  .items-center { align-items: center; }
+  .justify-between { justify-content: space-between; }
+  .justify-center { justify-content: center; }
+  .justify-end { justify-content: flex-end; }
+  .gap-1 { gap: 4px; }
+  .gap-2 { gap: 8px; }
+  .w-full { width: 100%; }
+  .w-5 { width: 20px; }
+  .pre-wrap { white-space: pre-wrap; }
+  .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .preset-row { border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; }
+  .queue-meta { min-width: 0; }
+
+  /* Sections sit above the fixed site background. The root must NOT get a z-index:
+     that would trap the toast, drawer and feedback form underneath the site nav. */
+  .topbar, .tabs, .givecmd-body { position: relative; z-index: 2; }
+  .mobile-bar { z-index: 2; }
+
+  /* the site styles every <header> as a 700px text block */
+  .topbar { max-width: none; margin: 0; }
+  .tool-btn, .ghost-btn, .primary-btn { font-size: 14px; }
+  .inspect-shell, .tabs, .mobile-drawer-panel { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+
+  gc-icon { display: inline-flex; flex-shrink: 0; }
+  summary { cursor: pointer; }
+  ul { list-style: none; }
+  textarea.search-input { border-radius: 12px; font: inherit; }
+  .icon-btn[aria-pressed="true"] { color: var(--warning-yellow); }
+  .ghost-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .ghost-btn[aria-pressed="true"] { border-color: var(--accent); }
+  .search-input::placeholder { color: var(--muted); }
+
+  .console-row-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: stretch;
+  }
+
+  .switch-list .mono, .sandbox-card .command-box { overflow-wrap: anywhere; }
+
+  /* feedback */
+  .fb-open { margin-left: 4px; }
+  .fb-link {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 12px;
+    text-decoration: underline;
+    cursor: pointer;
+    padding: 2px 0;
+  }
+  .fb-link:hover { color: var(--text); }
+  .fb-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: grid;
+    place-items: center;
+    padding: 12px;
+    background: var(--scrim);
+  }
+  .fb-card {
+    width: min(100%, 460px);
+    display: grid;
+    gap: 10px;
+    padding: 18px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--bg-elev);
+  }
+  .fb-kinds { display: flex; flex-wrap: wrap; gap: 6px; }
+  .fb-text { min-height: 110px; padding: 8px 10px; resize: vertical; width: 100%; }
+  .fb-target { padding-left: 12px; }
+  .fb-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .fb-error { color: var(--danger-red); font-size: 13px; }
+}
+
+/* cheat / doc badge colours were picked for a dark page */
+body[data-theme='light'] .givecmd-app {
+  .console-badge.is-cheat { color: #991b1b; border-color: #dc2626; }
+  .console-badge.is-doc { color: #854d0e; border-color: #ca8a04; }
+  .console-row.is-conflict .console-doc-note { color: #b45309; }
+}

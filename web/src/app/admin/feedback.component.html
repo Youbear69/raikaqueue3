@@ -1,0 +1,82 @@
+<div class="master-container">
+  <header class="master-header">
+    <h1>ความคิดเห็น GIVECMD</h1>
+  </header>
+
+  <section class="master-card">
+    <h3 class="m-subhead">ไอเท็ม / คำสั่งที่ถูกแจ้ง (ยังไม่แก้)</h3>
+    <div class="m-row">
+      @for (t of byTarget(); track t.target) {
+        <button type="button" class="m-btn fb-chip" [class.on]="target() === t.target" (click)="toggleTarget(t.target)">
+          {{ t.name || t.target }} · {{ t.count }}
+        </button>
+      } @empty {
+        <span class="m-hint">ยังไม่มีรายการที่รอแก้</span>
+      }
+    </div>
+    <div class="m-hint">
+      กดชื่อเพื่อกรองรายการด้านล่าง ข้อมูลไอเท็มและคำสั่งแก้ได้ที่ไฟล์ใน
+      <code>web/src/app/givecmd/data/</code> แล้ว deploy ใหม่
+    </div>
+  </section>
+
+  <section class="master-card">
+    <div class="m-row">
+      @for (s of statusFilters; track s.id) {
+        <button type="button" class="m-btn fb-chip" [class.on]="status() === s.id" (click)="status.set(s.id)">
+          {{ s.label }}{{ s.id === 'open' ? ' (' + openCount() + ')' : '' }}
+        </button>
+      }
+      <select class="m-input" (change)="kind.set($any($event.target).value)">
+        <option value="all">ทุกประเภท</option>
+        @for (k of kindIds; track k) {
+          <option [value]="k">{{ kindLabel[k] }}</option>
+        }
+      </select>
+      @if (target(); as t) {
+        <button type="button" class="m-btn" (click)="target.set(null)">เลิกกรอง {{ t }}</button>
+      }
+    </div>
+
+    <table class="master-table">
+      <thead>
+        <tr>
+          <th>เวลา</th>
+          <th>ประเภท</th>
+          <th>ไอเท็ม / คำสั่ง</th>
+          <th>รายละเอียด</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (f of rows(); track f.id) {
+          <tr [class.fb-done]="f.status === 'done'">
+            <td class="fb-nowrap">{{ f.time | date: 'dd/MM/yy HH:mm' }}</td>
+            <td class="fb-nowrap">{{ kindLabel[f.kind] }}</td>
+            <td>
+              @if (f.targetName) {
+                <div>{{ f.targetName }}</div>
+              }
+              <div class="fb-target">{{ f.target || '-' }}</div>
+            </td>
+            <td class="fb-text">{{ f.text || '-' }}</td>
+            <td>
+              <div class="m-actions">
+                <button type="button" class="m-btn fb-nowrap" (click)="toggleStatus(f)">
+                  {{ f.status === 'open' ? 'แก้แล้ว' : 'เปิดใหม่' }}
+                </button>
+                <button type="button" class="m-btn danger fb-nowrap" (click)="remove(f)">
+                  {{ confirmDelete() === f.id ? 'ยืนยันลบ' : 'ลบ' }}
+                </button>
+              </div>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="5" class="m-hint">ไม่มีรายการ</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </section>
+</div>

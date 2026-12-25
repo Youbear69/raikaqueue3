@@ -1,0 +1,112 @@
+<site-bg />
+<site-nav />
+
+@let tab = store.tab();
+@let dropping = store.dropActive() || !!store.draggingId();
+<div class="givecmd-app">
+  @if (store.toast(); as message) {
+    <div class="toast" role="status" aria-live="polite" data-testid="copy-toast">{{ message }}</div>
+  }
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true"><gc-icon name="terminal" [size]="16" /></div>
+      <div>
+        <h1 class="brand-title">GIVECMD</h1>
+        <p class="brand-sub">ตัวช่วยคัดลอกคำสั่ง Deadlock</p>
+      </div>
+    </div>
+    <div class="topbar-tools">
+      <label class="search-wrap">
+        <gc-icon name="search" />
+        <input
+          class="search-input"
+          [value]="store.query()"
+          placeholder="ค้นหาไอเท็ม"
+          data-testid="search-input"
+          (input)="store.query.set($any($event.target).value)"
+        />
+      </label>
+      <button type="button" class="tool-btn" [attr.aria-pressed]="store.favoritesOnly()" data-testid="filter-favorites" (click)="store.favoritesOnly.set(!store.favoritesOnly())">
+        รายการโปรด
+      </button>
+      <button type="button" class="tool-btn" [attr.aria-pressed]="store.showDisabled()" data-testid="toggle-disabled" (click)="store.showDisabled.set(!store.showDisabled())">
+        แสดงไอเท็มปิดใช้งาน (Disabled)
+      </button>
+      <span class="item-count" data-testid="item-count">{{ store.liveCount() }} ITEMS</span>
+      <button type="button" class="ghost-btn fb-open" data-testid="feedback-open" (click)="store.feedback.set(null)">
+        <gc-icon name="message" />
+        แสดงความคิดเห็น
+      </button>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    @for (entry of tabs; track entry.id) {
+      <button type="button" class="tab-btn" [attr.aria-selected]="tab === entry.id" [attr.data-testid]="'tab-' + entry.id" (click)="store.tab.set(entry.id)">
+        {{ entry.id === 'binds' && store.binds().length > 0 ? 'คีย์ลัด (' + store.binds().length + ')' : entry.label }}
+      </button>
+    }
+  </nav>
+
+  <div class="givecmd-body">
+    @if (tab === 'sandbox') {
+      <gc-sandbox-panel />
+    } @else if (tab === 'binds') {
+      <gc-bind-panel />
+    } @else {
+      <main class="tier-board" data-testid="tier-board">
+        <p class="mode-status" data-testid="mode-status">
+          {{ store.mode() === 'multi' ? 'โหมด: เพิ่มลงรายการ' : 'โหมด: คัดลอกทันที' }}
+        </p>
+        @for (row of store.rows(); track row.tier) {
+          <section class="tier-row" [attr.data-testid]="'tier-row-' + row.tier">
+            <div class="tier-head" [attr.data-tier]="row.tier">
+              <span class="tier-dot"></span>
+              <span class="tier-label">{{ tab === 'broker' ? 'Tier ' + row.tier + ' · ฟรี' : 'Tier ' + row.tier }}</span>
+              @if (tab !== 'broker') {
+                <span class="tier-cost">{{ tierCosts[row.tier] }}</span>
+              }
+              <span class="tier-count">{{ row.items.length }} ชิ้น</span>
+            </div>
+            <div class="tile-grid">
+              @for (item of row.items; track item.id) {
+                <gc-item-tile [item]="item" [tier]="item.christmasTier ?? item.tier" />
+              }
+            </div>
+          </section>
+        } @empty {
+          <p class="hint">ไม่พบไอเท็มที่ตรงกับตัวกรอง</p>
+        }
+      </main>
+    }
+    <aside class="inspect-panel" [class.is-drop-target]="dropping" (dragover)="store.panelDragOver($event)" (dragleave)="onPanelLeave($event)" (drop)="store.panelDrop($event)">
+      <gc-inspect-panel />
+    </aside>
+  </div>
+
+  <div class="mobile-bar">
+    <button type="button" class="primary-btn w-full justify-center" data-testid="open-drawer" (click)="store.drawerOpen.set(true)">
+      @if (store.queueCount() > 0) {
+        เลือกแล้ว {{ store.queueCount() }} ชิ้น · คัดลอกทั้งหมด
+      } @else {
+        {{ store.selected()?.name ?? 'เปิดแผงคำสั่ง' }}
+      }
+    </button>
+  </div>
+
+  @if (store.drawerOpen()) {
+    <div class="mobile-drawer" (click)="store.drawerOpen.set(false)">
+      <div class="mobile-drawer-panel" [class.is-drop-target]="dropping" (click)="$event.stopPropagation()" (dragover)="store.panelDragOver($event)" (drop)="store.panelDrop($event)">
+        <div class="mb-3 flex justify-end">
+          <button type="button" class="ghost-btn" (click)="store.drawerOpen.set(false)">ปิด</button>
+        </div>
+        <gc-inspect-panel />
+      </div>
+    </div>
+  }
+
+  @if (store.feedback() !== undefined) {
+    <gc-feedback-form />
+  }
+</div>
